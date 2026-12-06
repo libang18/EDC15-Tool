@@ -66,7 +66,7 @@ python -B -m unittest -v
 
 On an EDC15P test unit, the diagnostic session at 10400 Bd and a test of 12 identical reads of a 254-byte block at 124800 Bd were confirmed. The median response time was 31 ms. A complete 512 KiB read took 56.8 s.
 
-Verified on that unit: flash read and one flash write over OBD (69 s; the application does not read the flash back), EEPROM read and write over OBD (the write is checked by a read-back), boot-mode flash read (191 s) and boot-mode EEPROM read (115 s). Not tested on hardware yet: boot-mode flash write, boot-mode EEPROM write, the `--writetest` self-test and everything on EDC15V.
+Verified on that unit: flash read and one flash write over OBD (69 s; the application does not read the flash back), EEPROM read and write over OBD (the write is checked by a read-back), boot-mode flash read (191 s), boot-mode flash write (223 s including a 3.5 s chip erase) and boot-mode EEPROM read (115 s). Not tested on hardware yet: boot-mode EEPROM write, the `--writetest` self-test and everything on EDC15V.
 
 Keep your own backups in `dumps/`. That folder and `logs/` hold the VIN, immobilizer ID and login of your vehicle, so both are excluded from git.
 
@@ -80,7 +80,7 @@ EEPROM reading uses `reference/kw1281test/Loader.bin` with the bundled MIT licen
 
 Boot mode uses `reference/kw1281test/Loader-boot-stage1.bin`, `Loader-boot-monitor.bin` and `Loader-boot-flash.bin` unchanged, with their `.a66` sources, under the bundled MIT license. The application verifies their SHA-256. [kw1281test revision used](https://github.com/gmenounos/kw1281test/tree/47769da6935e5e5e80288a755caada5757e8a411/EDC15)
 
-kw1281test verified boot mode on EDC15V/VM+ (`038906012GN`, `038906012N`); for EDC15V the application uses the same read and write bus registers (read at `0x800000`, write window at `0x400000`). On EDC15P, boot-mode flash read is verified on a test unit: only BUSCON0 is set (`0x04AD`, 16-bit demultiplexed CS0) and the flash is read at `0x080000`. For EDC15P writes the application sets the CS3 write-only window exactly as that unit's own firmware does (ADDRSEL3 `0x2807`, BUSCON3 `0x84AD`), which is where the KWP2000 loader writes (`0x200000`). Boot-mode EEPROM read is verified on the same unit. Boot-mode flash write and boot-mode EEPROM write have not been tested on hardware yet.
+kw1281test verified boot mode on EDC15V/VM+ (`038906012GN`, `038906012N`); for EDC15V the application uses the same read and write bus registers (read at `0x800000`, write window at `0x400000`). On EDC15P, boot-mode flash read is verified on a test unit: only BUSCON0 is set (`0x04AD`, 16-bit demultiplexed CS0) and the flash is read at `0x080000`. For EDC15P writes the application sets the CS3 write-only window exactly as that unit's own firmware does (ADDRSEL3 `0x2807`, BUSCON3 `0x84AD`), which puts it at `0x280000`. On the test unit the flash answers the chip ID query (Am29F400BT) only for commands written there. Boot-mode flash write and boot-mode EEPROM read are verified on the same unit. Boot-mode EEPROM write has not been tested on hardware yet.
 
 ## Appearance
 

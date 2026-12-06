@@ -66,10 +66,12 @@ class Board:
 #   (read on CS0 at 0x800000, write through the CS3 write-only window at 0x400000).
 # EDC15P: BUSCON0 gets the same 16-bit demultiplexed CS0 timing; boot-mode read at 0x080000 is
 #   verified on a test unit. Writes go through the CS3 write-only window that unit's firmware sets
-#   up (ADDRSEL3 = 2807H, BUSCON3 = 84ADH), i.e. 0x200000, where the KWP2000 RAM loader writes.
+#   up (ADDRSEL3 = 2807H, BUSCON3 = 84ADH). A 512 KiB range keeps address bits A23..A19, so the
+#   window is 0x280000..0x2FFFFF. Measured on that unit in boot mode: the flash answers autoselect
+#   (Am29F400BT) for commands written to segment 0x28 and ignores segments 0x20 and 0x08.
 BOARDS = {
     'EDC15P': Board(0x080000, ((0xFF0C, 0x04AD),),
-                    0x20, ((0xFF0C, 0x04AD), (0xFE1C, 0x2807), (0xFF18, 0x84AD))),
+                    0x28, ((0xFF0C, 0x04AD), (0xFE1C, 0x2807), (0xFF18, 0x84AD))),
     'EDC15V': Board(0x800000, ((0xFF12, 0xE204), (0xFF0C, 0x04AD), (0xFE18, 0x3803), (0xFE1A, 0x2008),
                                (0xFE1C, 0x0000), (0xFE1E, 0x0000), (0xFF14, 0x040D), (0xFF16, 0x04AD),
                                (0xFF18, 0x0000), (0xFF1A, 0x0000)),

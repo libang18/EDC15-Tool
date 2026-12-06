@@ -172,14 +172,24 @@ class SimulatedBootEcu:
 
     # ---- flash helper ----
 
-    def commands_reach_flash(self):
-        return all(self.registers.get(address) == value for address, value in self.board.write_registers)
+    def write_window(self):
+        """CS3 write-only window as the C167 decodes it: (start, length), or None when it is off.
+
+        This is deliberately independent of bootmode.BOARDS, so a wrong write segment is caught.
+        """
+        select, control = self.registers.get(0xFE1C, 0), self.registers.get(0xFF18, 0)
+        if control & 0x8400 != 0x8400:          # BUSACT3 and CSWEN3
+            return None
+        units = 1 << (select & 0xF)             # range size in 4 KiB units
+        return ((select >> 4) & ~(units - 1)) << 12, units << 12
 
     def helper_call(self, regs):
         selector, write_segment, read_segment = regs[:3]
-        segment = write_segment - self.board.write_segment
-        assert read_segment - self.board.read_segment == segment
-        reach = self.commands_reach_flash()
+        window, address = self.write_window(), write_segment << 16
+        reach = window is not None and window[0] <= address < window[0] + window[1]
+        segment = (address - window[0]) >> 16 if reach else 0
+        if reach:
+            assert read_segment - (self.board.read_base >> 16) == segment
         if selector == 6:
             regs[1] = (0x2223 if regs[3] else 0x0001) if reach else int.from_bytes(self.flash[regs[3] * 2:][:2], 'little')
             regs[7] = 0
@@ -188,6 +198,8 @@ class SimulatedBootEcu:
                 self.erase_count += 1
                 self.flash[:] = b'\xff' * FLASH_SIZE
             regs[7] = 0 if reach else 0x31
+        elif selector == 0 and not reach:
+            regs[7] = 1
         elif selector == 0:
             offset = segment << 16 | regs[3]
             for index in range(regs[5]):
@@ -306,14 +318,16 @@ class BootModeTests(unittest.TestCase):
         self.assertEqual(1, ecu.erase_count)
         self.assertEqual(bytes(candidate), bytes(ecu.flash))
         self.assertEqual(0x2807, ecu.registers[0xFE1C])
+        self.assertEqual((0x280000, 0x80000), ecu.write_window())
         self.assertEqual(0x84AD, ecu.registers[0xFF18])
         self.assertFalse(session.erase_sent)
 
     def test_flash_write_stops_before_erase_when_autoselect_fails(self):
         image, ecu, session = self.make()
         session.connect()
-        ecu.board = type(ecu.board)(ecu.board.read_base, ecu.board.read_registers, ecu.board.write_segment,
-                                    ((0xFE1C, 0x1234),))
+        # Commands written outside the CS3 window never reach the chip (segment 0x20 on the EDC15P).
+        session.board = type(session.board)(session.board.read_base, session.board.read_registers, 0x20,
+                                            session.board.write_registers)
         with self.assertRaisesRegex(ProtocolError, 'nothing was erased'):
             session.write_flash(fixture_image(), lambda *_: None)
         self.assertEqual(0, ecu.erase_count)
